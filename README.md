@@ -19,8 +19,12 @@ Then in your `functions.php` file of your theme, load composer auto-loader.
 
 require_once __DIR__ . '/vendor/autoload.php';
 
-$encore = new \Antiseptikk\Encore('build', '1.0.0', 'my-website.com');
+$encore = new \Antiseptikk\Encore('build', '1.0.0', 'https://my-website.com');
 ```
+
+The third argument is the origin of your website, scheme included and without trailing slash. It is prepended to the
+paths found in `entrypoints.json`, so `/build/app.js` becomes `https://my-website.com/build/app.js`. Assets served
+from an absolute URL (webpack dev-server, CDN) are left untouched.
 
 #### Using [WPress composer-skeleton](https://github.com/agencearcange/wordpress-composer-skeleton)
 
@@ -44,7 +48,7 @@ class Bootstrap
 {
     private $encore;   
 
-    public function __constuct()
+    public function __construct()
     {
         $this->encore = new Encore('build', '1.0.0', WP_HOME);
         add_action('wp_enqueue_scripts', [$this, 'enqueue_assets']);

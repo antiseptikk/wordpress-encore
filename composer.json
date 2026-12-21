@@ -10,7 +10,7 @@
         }
     ],
     "require": {
-        "php": ">=7.4 || <=8.2"
+        "php": "^7.4 || ^8.0"
     },
     "require-dev": {
         "antiseptikk/dev-kit": "^1.0",
@@ -18,15 +18,22 @@
         "humanmade/psalm-plugin-wordpress": "^2.0",
         "php-stubs/wordpress-stubs": "^5.7",
         "phpcompatibility/phpcompatibility-wp": "^2.1.0",
-        "szepeviktor/phpstan-wordpress": "^0.7.4"
+        "szepeviktor/phpstan-wordpress": "^0.7.4",
+        "phpunit/phpunit": "^9.6"
     },
     "autoload": {
         "psr-4": {
             "Antiseptikk\\": "src"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Antiseptikk\\Tests\\": "tests"
+        }
+    },
     "scripts": {
-        "lint": "vendor/bin/ecs check ./src"
+        "lint": "vendor/bin/ecs check ./src",
+        "test": "vendor/bin/phpunit"
     },
     "config": {
         "allow-plugins": {
