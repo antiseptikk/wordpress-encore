@@ -168,9 +168,9 @@ class Encore
         ];
     }
 
-    public function getUrl(string $asset)
+    public function getUrl(string $asset): string
     {
-        if (strpos($asset, 'localhost')) {
+        if (preg_match('#^([a-z][a-z0-9+.-]*:)?//#i', $asset) === 1) {
             return $asset;
         }
 
