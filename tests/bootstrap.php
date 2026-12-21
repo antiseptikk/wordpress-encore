@@ -10,3 +10,16 @@ if (!function_exists('trailingslashit')) {
         return rtrim($value, '/\\') . '/';
     }
 }
+
+if (!function_exists('wp_parse_args')) {
+    /**
+     * @param array<string, mixed> $args
+     * @param array<string, mixed> $defaults
+     *
+     * @return array<string, mixed>
+     */
+    function wp_parse_args(array $args, array $defaults = []): array
+    {
+        return array_merge($defaults, $args);
+    }
+}

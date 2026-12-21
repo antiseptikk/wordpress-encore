@@ -61,6 +61,34 @@ class Bootstrap
 }
 ```
 
+## Options
+
+The third argument of `register()` and `enqueue()` accepts the following keys:
+
+| Key | Default | Description |
+|---|---|---|
+| `js` | `true` | Register the JavaScript files of the entry point. |
+| `css` | `true` | Register the CSS files of the entry point. |
+| `js_dep` | `[]` | Handles the scripts depend on. |
+| `css_dep` | `[]` | Handles the styles depend on. |
+| `in_footer` | `true` | Passed as is to `wp_register_script()`. |
+| `media` | `'all'` | Passed as is to `wp_register_style()`. |
+
+### Loading strategy
+
+Since WordPress 6.3, `in_footer` can be an array carrying a loading strategy:
+
+```php
+$encore->enqueue('app', 'main', [
+    'in_footer' => [
+        'in_footer' => true,
+        'strategy' => 'defer',
+    ],
+]);
+```
+
+The files of an entry point depend on each other, so prefer `defer`, which keeps their execution order, over `async`.
+
 ## Contribution
 
 Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
