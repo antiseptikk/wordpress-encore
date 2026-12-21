@@ -53,3 +53,10 @@ if (!function_exists('wp_enqueue_style')) {
         WpCalls::record('wp_enqueue_style', $arguments);
     }
 }
+
+if (!function_exists('add_filter')) {
+    function add_filter(mixed ...$arguments): void
+    {
+        WpCalls::record('add_filter', $arguments);
+    }
+}

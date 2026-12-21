@@ -9,7 +9,16 @@ use PHPUnit\Framework\TestCase;
 
 final class EncoreTest extends TestCase
 {
+    private const INTEGRITY = [
+        '/build/main.def456.js' => 'sha384-MAIN',
+        '/build/main.789abc.css' => 'sha384-CSS',
+    ];
+
     private Encore $encore;
+
+    private string $errorLog;
+
+    private string $previousErrorLog;
 
     private string $themePath;
 
@@ -18,12 +27,16 @@ final class EncoreTest extends TestCase
         $this->encore = new Encore('build', '1.0.0', 'https://example.com', '/theme');
 
         WpCalls::reset();
+        $this->errorLog = (string) tempnam(sys_get_temp_dir(), 'encore-log');
+        $this->previousErrorLog = (string) ini_set('error_log', $this->errorLog);
         $this->themePath = sys_get_temp_dir() . '/wordpress-encore-' . uniqid();
         mkdir($this->themePath . '/build', 0777, true);
     }
 
     protected function tearDown(): void
     {
+        ini_set('error_log', $this->previousErrorLog);
+        unlink($this->errorLog);
         @unlink($this->themePath . '/build/entrypoints.json');
         rmdir($this->themePath . '/build');
         rmdir($this->themePath);
@@ -132,14 +145,145 @@ final class EncoreTest extends TestCase
         self::assertSame('https://example.com/build/localhost.js', $this->encore->getUrl('/build/localhost.js'));
     }
 
+    public function testMissingBuildThrowsInStrictMode(): void
+    {
+        $encore = new Encore('build', '1.0.0', 'https://example.com', $this->themePath, strict: true);
+
+        $this->expectException(\LogicException::class);
+
+        $encore->enqueue('main');
+    }
+
+    public function testMissingBuildRegistersNothingOutsideStrictMode(): void
+    {
+        $encore = new Encore('build', '1.0.0', 'https://example.com', $this->themePath, strict: false);
+
+        self::assertSame(['css' => [], 'js' => []], $encore->enqueue('main'));
+        self::assertSame([], WpCalls::to('wp_register_script'));
+        self::assertSame([], WpCalls::to('wp_enqueue_script'));
+    }
+
+    public function testMissingBuildIsLoggedOutsideStrictMode(): void
+    {
+        $encore = new Encore('build', '1.0.0', 'https://example.com', $this->themePath, strict: false);
+
+        $encore->enqueue('main');
+
+        self::assertStringContainsString(
+            sprintf('Entrypoint %s/build/entrypoints.json does not exist.', $this->themePath),
+            (string) file_get_contents($this->errorLog),
+        );
+    }
+
+    public function testUnknownEntryPointRegistersNothingOutsideStrictMode(): void
+    {
+        $this->writeEntrypoints();
+        $encore = new Encore('build', '1.0.0', 'https://example.com', $this->themePath, strict: false);
+
+        self::assertSame(['css' => [], 'js' => []], $encore->enqueue('front'));
+    }
+
+    public function testStrictModeIsOffWhenWpDebugIsNotEnabled(): void
+    {
+        self::assertSame(['css' => [], 'js' => []], $this->themeEncore()->enqueue('main'));
+    }
+
+    public function testScriptTagGetsTheIntegrityHashOfItsFile(): void
+    {
+        $this->writeEntrypoints(self::INTEGRITY);
+        $encore = $this->themeEncore();
+        $encore->register('main');
+
+        self::assertSame(
+            '<script integrity="sha384-MAIN" crossorigin="anonymous" src="https://example.com/build/main.def456.js" id="encore_main-js"></script>',
+            $encore->addIntegrityToTag('<script src="https://example.com/build/main.def456.js" id="encore_main-js"></script>', 'encore_main'),
+        );
+    }
+
+    public function testInlineScriptPrintedWithTheHandleIsLeftUntouched(): void
+    {
+        $this->writeEntrypoints(self::INTEGRITY);
+        $encore = $this->themeEncore();
+        $encore->register('main');
+
+        self::assertSame(
+            '<script id="encore_main-js-extra">var data = {};</script>' . "\n"
+            . '<script integrity="sha384-MAIN" crossorigin="anonymous" src="/build/main.def456.js"></script>',
+            $encore->addIntegrityToTag(
+                '<script id="encore_main-js-extra">var data = {};</script>' . "\n" . '<script src="/build/main.def456.js"></script>',
+                'encore_main',
+            ),
+        );
+    }
+
+    public function testStyleTagGetsTheIntegrityHashOfItsFile(): void
+    {
+        $this->writeEntrypoints(self::INTEGRITY);
+        $encore = $this->themeEncore();
+        $encore->register('main');
+
+        self::assertSame(
+            '<link integrity="sha384-CSS" crossorigin="anonymous" rel="stylesheet" href="/build/main.789abc.css" />',
+            $encore->addIntegrityToTag('<link rel="stylesheet" href="/build/main.789abc.css" />', 'encore_main'),
+        );
+    }
+
+    public function testTagOfAnotherHandleIsLeftUntouched(): void
+    {
+        $this->writeEntrypoints(self::INTEGRITY);
+        $encore = $this->themeEncore();
+        $encore->register('main');
+
+        self::assertSame('<script src="/jquery.js"></script>', $encore->addIntegrityToTag('<script src="/jquery.js"></script>', 'jquery'));
+    }
+
+    public function testIntegrityCanBeDisabled(): void
+    {
+        $this->writeEntrypoints(self::INTEGRITY);
+        $encore = $this->themeEncore();
+        $encore->register('main', ['integrity' => false]);
+
+        self::assertSame('<script src="/build/main.def456.js"></script>', $encore->addIntegrityToTag('<script src="/build/main.def456.js"></script>', 'encore_main'));
+        self::assertSame([], WpCalls::to('add_filter'));
+    }
+
+    public function testTagFiltersAreAddedOnceWhenTheBuildHasIntegrityHashes(): void
+    {
+        $this->writeEntrypoints(self::INTEGRITY);
+        $encore = $this->themeEncore();
+        $encore->register('main');
+        $encore->register('admin');
+
+        self::assertSame(
+            [
+                ['add_filter', 'script_loader_tag', [$encore, 'addIntegrityToTag'], 10, 2],
+                ['add_filter', 'style_loader_tag', [$encore, 'addIntegrityToTag'], 10, 2],
+            ],
+            WpCalls::to('add_filter'),
+        );
+    }
+
+    public function testNoTagFilterIsAddedWhenTheBuildHasNoIntegrityHashes(): void
+    {
+        $this->writeEntrypoints();
+
+        $this->themeEncore()->register('main');
+
+        self::assertSame([], WpCalls::to('add_filter'));
+    }
+
     private function themeEncore(): Encore
     {
         return new Encore('build', '1.0.0', 'https://example.com', $this->themePath);
     }
 
-    private function writeEntrypoints(): void
+    /**
+     * @param array<string, string> $integrity
+     */
+    private function writeEntrypoints(array $integrity = []): void
     {
         file_put_contents($this->themePath . '/build/entrypoints.json', json_encode([
+            'integrity' => $integrity,
             'entrypoints' => [
                 'main' => [
                     'js' => ['/build/runtime.abc123.js', '/build/main.def456.js'],
