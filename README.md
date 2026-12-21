@@ -56,14 +56,14 @@ class Bootstrap
 
     public function enqueue_assets()
     {
-        $this->encore->enqueue('app', 'main', []);
+        $this->encore->enqueue('main');
     }
 }
 ```
 
 ## Options
 
-The third argument of `register()` and `enqueue()` accepts the following keys:
+The second argument of `register()` and `enqueue()` accepts the following keys:
 
 | Key | Default | Description |
 |---|---|---|
@@ -79,7 +79,7 @@ The third argument of `register()` and `enqueue()` accepts the following keys:
 Since WordPress 6.3, `in_footer` can be an array carrying a loading strategy:
 
 ```php
-$encore->enqueue('app', 'main', [
+$encore->enqueue('main', [
     'in_footer' => [
         'in_footer' => true,
         'strategy' => 'defer',
@@ -88,6 +88,37 @@ $encore->enqueue('app', 'main', [
 ```
 
 The files of an entry point depend on each other, so prefer `defer`, which keeps their execution order, over `async`.
+
+## Handles
+
+The script and the style of an entry point are registered under the handle `encore_<entry point>`, which does not
+change between builds. Use `getHandle()` to attach data or inline code to it:
+
+```php
+$encore->enqueue('main');
+
+wp_localize_script($encore->getHandle('main'), 'myData', ['ajaxUrl' => admin_url('admin-ajax.php')]);
+```
+
+The other files of the entry point (runtime, shared chunks) keep a handle derived from their path, so a chunk shared by
+several entry points is only loaded once.
+
+The `encore` prefix can be changed with the fifth constructor argument, which is useful when a theme and a plugin both
+use this library:
+
+```php
+$encore = new \Antiseptikk\Encore('build', '1.0.0', WP_HOME, __DIR__, 'my_plugin');
+```
+
+## Upgrading from 1.x
+
+- PHP 8.2 or newer is required.
+- `register()`, `enqueue()` and `getAssets()` no longer take a name as first argument, and the config is optional:
+  `enqueue('app', 'main', [])` becomes `enqueue('main')`.
+- Handles changed. The entry point file is now `encore_main` instead of `symfony_encore_app_/build/main.js_script`, and
+  `getHandle()` takes the entry point name only.
+- `getEntrypoint()` no longer takes an argument.
+- `getManifest()` was removed; it was not used by the library.
 
 ## Contribution
 

@@ -14,14 +14,11 @@ class Encore
     private string $version = '';
 
     /**
-     * Manifest cache to prevent multiple reading from filesystem.
-     */
-    private array $manifestCache = [];
-
-    /**
      * Entrypoint cache to prevent multiple reading from filesystem.
+     *
+     * @var array<string, mixed>|null
      */
-    private array $entryPointCache = [];
+    private ?array $entryPointCache = null;
 
     /**
      * Root absolute path to the output directory. With forward slash.
@@ -29,146 +26,123 @@ class Encore
     private string $rootPath = '';
 
     /**
-     * Root URL to the output directory. With forward slash.
+     * Origin prepended to the asset paths of entrypoints.json. Without trailing slash.
      */
     private string $rootUrl = '';
 
-    public function __construct(string $outputPath, string $version, string $url, ?string $themePath = null)
-    {
+    private string $handlePrefix;
+
+    public function __construct(
+        string $outputPath,
+        string $version,
+        string $url,
+        ?string $themePath = null,
+        string $handlePrefix = 'encore',
+    ) {
         $this->outputPath = $outputPath;
         $this->version = $version;
+        $this->handlePrefix = $handlePrefix;
 
         if (!$themePath) {
             $themePath = \get_template_directory();
         }
 
-        // Set the root path and URL
-        $filepath = \trailingslashit($themePath) . $this->outputPath . '/';
-        $this->rootPath = $filepath;
+        $this->rootPath = \trailingslashit($themePath) . $this->outputPath . '/';
         $this->rootUrl = $url;
     }
 
-    public function register(string $name, string $entryPoint, array $config): array
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array{js: list<array{handle: string, url: string}>, css: list<array{handle: string, url: string}>}
+     */
+    public function register(string $entryPoint, array $config = []): array
     {
         $config = $this->normalizeAssetConfig($config);
 
-        $assets = $this->getAssets($name, $entryPoint, $config);
-
-        $jses = $assets['js'];
-        $csses = $assets['css'];
+        $assets = $this->getAssets($entryPoint, $config);
 
         $js_deps = [];
         $css_deps = [];
 
-        if ($config['js']) {
-            foreach ($jses as $js) {
-                \wp_register_script(
-                    $js['handle'],
-                    $js['url'],
-                    array_merge($config['js_dep'], $js_deps),
-                    $this->version,
-                    $config['in_footer'],
-                );
-                // The next one depends on this one
-                $js_deps[] = $js['handle'];
-            }
+        foreach ($assets['js'] as $js) {
+            \wp_register_script(
+                $js['handle'],
+                $js['url'],
+                array_merge($config['js_dep'], $js_deps),
+                $this->version,
+                $config['in_footer'],
+            );
+            // The next one depends on this one
+            $js_deps[] = $js['handle'];
         }
 
-        // Register CSS files
-        if ($config['css']) {
-            foreach ($csses as $css) {
-                \wp_register_style(
-                    $css['handle'],
-                    $css['url'],
-                    array_merge($config['css_dep'], $css_deps),
-                    $this->version,
-                    $config['media'],
-                );
-                // The next one depends on this one
-                $css_deps[] = $css['handle'];
-            }
+        foreach ($assets['css'] as $css) {
+            \wp_register_style(
+                $css['handle'],
+                $css['url'],
+                array_merge($config['css_dep'], $css_deps),
+                $this->version,
+                $config['media'],
+            );
+            // The next one depends on this one
+            $css_deps[] = $css['handle'];
         }
 
         return $assets;
     }
 
-    public function enqueue(string $name, string $entryPoint, array $config): array
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array{js: list<array{handle: string, url: string}>, css: list<array{handle: string, url: string}>}
+     */
+    public function enqueue(string $entryPoint, array $config = []): array
     {
-        $config = $this->normalizeAssetConfig($config);
+        $assets = $this->register($entryPoint, $config);
 
-        $assets = $this->register($name, $entryPoint, $config);
-
-        $jses = $assets['js'];
-        $csses = $assets['css'];
-
-        if ($config['js']) {
-            foreach ($jses as $js) {
-                \wp_enqueue_script($js['handle']);
-            }
+        foreach ($assets['js'] as $js) {
+            \wp_enqueue_script($js['handle']);
         }
 
-        if ($config['css']) {
-            foreach ($csses as $css) {
-                \wp_enqueue_style($css['handle']);
-            }
+        foreach ($assets['css'] as $css) {
+            \wp_enqueue_style($css['handle']);
         }
 
         return $assets;
     }
 
-    public function getHandle(string $name, string $path, string $type = 'script'): string
+    /**
+     * Handle of the entry point's own script and style. It does not change between builds.
+     */
+    public function getHandle(string $entryPoint): string
     {
-        if (!\in_array($type, ['script', 'style'], true)) {
-            throw new \LogicException('Type has to be either script or style.');
-        }
-
-        return 'symfony_encore_'
-            . $name
-            . '_'
-            . $path
-            . '_'
-            . $type;
+        return $this->handlePrefix . '_' . $entryPoint;
     }
 
-    public function getAssets(string $name, string $entryPoint, array $config): array
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array{js: list<array{handle: string, url: string}>, css: list<array{handle: string, url: string}>}
+     */
+    public function getAssets(string $entryPoint, array $config = []): array
     {
         $config = $this->normalizeAssetConfig($config);
 
-        $entrypoints = $this->getEntrypoint($name);
-        if (!isset($entrypoints['entrypoints'][$entryPoint])) {
+        $entrypoints = $this->getEntrypoint()['entrypoints'] ?? [];
+        if (!\is_array($entrypoints) || !isset($entrypoints[$entryPoint])) {
             throw new \LogicException(sprintf(
                 'Entry point "%s" not found in entrypoints.json. Available entry points: %s.',
                 $entryPoint,
-                implode(', ', array_keys($entrypoints['entrypoints'] ?? [])),
+                implode(', ', array_keys(\is_array($entrypoints) ? $entrypoints : [])),
             ));
         }
 
-        $enqueue = $entrypoints['entrypoints'][$entryPoint];
-
-        $js = [];
-        $css = [];
-
-        if ($config['js'] && isset($enqueue['js']) && count((array) $enqueue['js'])) {
-            foreach ($enqueue['js'] as $index => $url) {
-                $js[] = [
-                    'handle' => $this->getHandle($name, $url, 'script'),
-                    'url' => $this->getUrl($url),
-                ];
-            }
-        }
-
-        if ($config['css'] && isset($enqueue['css']) && count((array) $enqueue['css'])) {
-            foreach ($enqueue['css'] as $index => $url) {
-                $css[] = [
-                    'handle' => $this->getHandle($name, $url, 'style'),
-                    'url' => $this->getUrl($url),
-                ];
-            }
-        }
+        $files = (array) $entrypoints[$entryPoint];
 
         return [
-            'css' => $css,
-            'js' => $js,
+            'css' => $config['css'] ? $this->describeFiles($entryPoint, (array) ($files['css'] ?? [])) : [],
+            'js' => $config['js'] ? $this->describeFiles($entryPoint, (array) ($files['js'] ?? [])) : [],
         ];
     }
 
@@ -181,9 +155,15 @@ class Encore
         return $this->rootUrl . $asset;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array{js: bool, css: bool, js_dep: list<string>, css_dep: list<string>, in_footer: bool|array<string, mixed>, media: string}
+     */
     public function normalizeAssetConfig(array $config): array
     {
-        return wp_parse_args(
+        /** @var array{js: bool, css: bool, js_dep: list<string>, css_dep: list<string>, in_footer: bool|array<string, mixed>, media: string} $normalized */
+        $normalized = wp_parse_args(
             $config,
             [
                 'js' => true,
@@ -194,36 +174,17 @@ class Encore
                 'media' => 'all',
             ],
         );
+
+        return $normalized;
     }
 
-    public function getManifest(string $dir): array
+    /**
+     * @return array<string, mixed>
+     */
+    public function getEntrypoint(): array
     {
-        if (isset($this->manifestCache[$this->outputPath][$dir])) {
-            return $this->manifestCache[$this->outputPath][$dir];
-        }
-
-        $filepath = $this->rootPath . 'manifest.json';
-
-        if (!file_exists($filepath)) {
-            throw new \LogicException(sprintf('Manifest %s does not exist.', $filepath));
-        }
-
-        $manifest = json_decode(file_get_contents($filepath), true);
-        if ($manifest === null) {
-            throw new \LogicException(sprintf('Invalid manifest file at %s. Either it is not valid JSON.', $filepath));
-        }
-        if (!isset($this->manifestCache[$this->outputPath])) {
-            $this->manifestCache[$this->outputPath] = [];
-        }
-        $this->manifestCache[$this->outputPath][$dir] = $manifest;
-
-        return $this->manifestCache[$this->outputPath][$dir];
-    }
-
-    public function getEntrypoint(string $dir): array
-    {
-        if (isset($this->entryPointCache[$this->outputPath][$dir])) {
-            return $this->entryPointCache[$this->outputPath][$dir];
+        if ($this->entryPointCache !== null) {
+            return $this->entryPointCache;
         }
 
         $filepath = $this->rootPath . 'entrypoints.json';
@@ -232,18 +193,35 @@ class Encore
             throw new \LogicException(sprintf('Entrypoint %s does not exist.', $filepath));
         }
 
-        $entrypoint = json_decode(file_get_contents($filepath), true);
+        $entrypoint = json_decode((string) file_get_contents($filepath), true);
 
-        if ($entrypoint === null) {
+        if (!\is_array($entrypoint)) {
             throw new \LogicException(sprintf('Invalid entrypoint file at %s. Either it is not valid JSON.', $filepath));
         }
 
-        if (!isset($this->entryPointCache[$this->outputPath])) {
-            $this->entryPointCache[$this->outputPath] = [];
+        return $this->entryPointCache = $entrypoint;
+    }
+
+    /**
+     * @param array<array-key, mixed> $paths
+     *
+     * @return list<array{handle: string, url: string}>
+     */
+    private function describeFiles(string $entryPoint, array $paths): array
+    {
+        $paths = array_values(array_filter($paths, '\is_string'));
+        $entryFileIndex = \count($paths) - 1;
+        $files = [];
+
+        foreach ($paths as $index => $path) {
+            $files[] = [
+                // Only the last file gets the entry point handle: a shared chunk (runtime, vendors)
+                // must keep the same handle across entry points, or WordPress loads it once per entry.
+                'handle' => $index === $entryFileIndex ? $this->getHandle($entryPoint) : $this->handlePrefix . '_' . $path,
+                'url' => $this->getUrl($path),
+            ];
         }
 
-        $this->entryPointCache[$this->outputPath][$dir] = $entrypoint;
-
-        return $this->entryPointCache[$this->outputPath][$dir];
+        return $files;
     }
 }
