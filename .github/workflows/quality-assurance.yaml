@@ -28,7 +28,7 @@ jobs:
                 run: composer install --no-interaction --no-progress
 
             -   name: "Easy coding standard"
-                run: vendor/bin/ecs check ./src
+                run: vendor/bin/ecs check
 
             -   name: "PHPStan"
                 run: vendor/bin/phpstan analyse --no-progress

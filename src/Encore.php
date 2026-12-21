@@ -67,7 +67,7 @@ class Encore
                     $js['url'],
                     array_merge($config['js_dep'], $js_deps),
                     $this->version,
-                    $config['in_footer']
+                    $config['in_footer'],
                 );
                 // The next one depends on this one
                 $js_deps[] = $js['handle'];
@@ -82,7 +82,7 @@ class Encore
                     $css['url'],
                     array_merge($config['css_dep'], $css_deps),
                     $this->version,
-                    $config['media']
+                    $config['media'],
                 );
                 // The next one depends on this one
                 $css_deps[] = $css['handle'];
@@ -188,7 +188,7 @@ class Encore
                 'css_dep' => [],
                 'in_footer' => true,
                 'media' => 'all',
-            ]
+            ],
         );
     }
 

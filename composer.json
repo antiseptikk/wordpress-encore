@@ -13,13 +13,10 @@
         "php": "^8.2"
     },
     "require-dev": {
-        "antiseptikk/dev-kit": "^1.0",
-        "giacocorsiglia/wordpress-stubs": "^4.9.5",
-        "humanmade/psalm-plugin-wordpress": "^2.0",
-        "php-stubs/wordpress-stubs": "^5.7",
-        "phpcompatibility/phpcompatibility-wp": "^2.1.0",
-        "szepeviktor/phpstan-wordpress": "^0.7.4",
-        "phpunit/phpunit": "^9.6"
+        "antiseptikk/dev-kit": "^4.0",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^11.5",
+        "szepeviktor/phpstan-wordpress": "^2.0"
     },
     "autoload": {
         "psr-4": {
@@ -32,7 +29,7 @@
         }
     },
     "scripts": {
-        "lint": "vendor/bin/ecs check ./src",
+        "lint": "vendor/bin/ecs check",
         "test": "vendor/bin/phpunit"
     },
     "config": {

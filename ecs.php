@@ -2,12 +2,9 @@
 
 declare(strict_types=1);
 
-use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
-use Symplify\EasyCodingStandard\ValueObject\Option;
+use Symplify\EasyCodingStandard\Config\ECSConfig;
 
-return static function (ContainerConfigurator $containerConfigurator): void {
-    $containerConfigurator->import(__DIR__.'/vendor/antiseptikk/dev-kit/ecs.php');
-
-    $parameters = $containerConfigurator->parameters();
-    $parameters->set(Option::LINE_ENDING, "\n");
-};
+return ECSConfig::configure()
+    ->withSets([__DIR__ . '/vendor/antiseptikk/dev-kit/ecs.php'])
+    ->withPaths([__DIR__ . '/src', __DIR__ . '/tests'])
+    ->withSpacing(lineEnding: "\n");
