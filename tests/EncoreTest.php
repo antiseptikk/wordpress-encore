@@ -11,9 +11,55 @@ final class EncoreTest extends TestCase
 {
     private Encore $encore;
 
+    private string $themePath;
+
     protected function setUp(): void
     {
         $this->encore = new Encore('build', '1.0.0', 'https://example.com', '/theme');
+
+        $this->themePath = sys_get_temp_dir() . '/wordpress-encore-' . uniqid();
+        mkdir($this->themePath . '/build', 0777, true);
+    }
+
+    protected function tearDown(): void
+    {
+        @unlink($this->themePath . '/build/entrypoints.json');
+        rmdir($this->themePath . '/build');
+        rmdir($this->themePath);
+    }
+
+    public function testUnknownEntryPointErrorNamesItAndListsAvailableOnes(): void
+    {
+        file_put_contents(
+            $this->themePath . '/build/entrypoints.json',
+            '{"entrypoints":{"main":{"js":["/build/main.js"]},"admin":{"js":["/build/admin.js"]}}}',
+        );
+        $encore = new Encore('build', '1.0.0', 'https://example.com', $this->themePath);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Entry point "front" not found in entrypoints.json. Available entry points: main, admin.');
+
+        $encore->getAssets('app', 'front', []);
+    }
+
+    public function testMissingEntrypointsFileErrorShowsPathWithoutDoubleSlash(): void
+    {
+        $encore = new Encore('build', '1.0.0', 'https://example.com', $this->themePath);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(sprintf('Entrypoint %s/build/entrypoints.json does not exist.', $this->themePath));
+
+        $encore->getEntrypoint('app');
+    }
+
+    public function testMissingManifestFileErrorShowsPathWithoutDoubleSlash(): void
+    {
+        $encore = new Encore('build', '1.0.0', 'https://example.com', $this->themePath);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(sprintf('Manifest %s/build/manifest.json does not exist.', $this->themePath));
+
+        $encore->getManifest('app');
     }
 
     public function testRelativeAssetIsPrefixedWithRootUrl(): void

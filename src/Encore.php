@@ -136,7 +136,11 @@ class Encore
 
         $entrypoints = $this->getEntrypoint($name);
         if (!isset($entrypoints['entrypoints'][$entryPoint])) {
-            throw new \LogicException('No entry point found in the entrypoint.js');
+            throw new \LogicException(sprintf(
+                'Entry point "%s" not found in entrypoints.json. Available entry points: %s.',
+                $entryPoint,
+                implode(', ', array_keys($entrypoints['entrypoints'] ?? [])),
+            ));
         }
 
         $enqueue = $entrypoints['entrypoints'][$entryPoint];
@@ -198,7 +202,7 @@ class Encore
             return $this->manifestCache[$this->outputPath][$dir];
         }
 
-        $filepath = $this->rootPath . '/manifest.json';
+        $filepath = $this->rootPath . 'manifest.json';
 
         if (!file_exists($filepath)) {
             throw new \LogicException(sprintf('Manifest %s does not exist.', $filepath));
@@ -222,7 +226,7 @@ class Encore
             return $this->entryPointCache[$this->outputPath][$dir];
         }
 
-        $filepath = $this->rootPath . '/entrypoints.json';
+        $filepath = $this->rootPath . 'entrypoints.json';
 
         if (!file_exists($filepath)) {
             throw new \LogicException(sprintf('Entrypoint %s does not exist.', $filepath));
