@@ -32,16 +32,36 @@ class Encore
 
     private string $handlePrefix;
 
+    private bool $strict;
+
+    /**
+     * Integrity hashes of the registered files, by handle.
+     *
+     * @var array{script: array<string, string>, style: array<string, string>}
+     */
+    private array $integrity = [
+        'script' => [],
+        'style' => [],
+    ];
+
+    private bool $integrityFiltersAdded = false;
+
+    /**
+     * @param bool|null $strict Whether a missing or invalid build throws. Defaults to WP_DEBUG; when off,
+     *                          the error is logged and nothing is registered.
+     */
     public function __construct(
         string $outputPath,
         string $version,
         string $url,
         ?string $themePath = null,
         string $handlePrefix = 'encore',
+        ?bool $strict = null,
     ) {
         $this->outputPath = $outputPath;
         $this->version = $version;
         $this->handlePrefix = $handlePrefix;
+        $this->strict = $strict ?? (\defined('WP_DEBUG') && WP_DEBUG);
 
         if (!$themePath) {
             $themePath = \get_template_directory();
@@ -54,13 +74,31 @@ class Encore
     /**
      * @param array<string, mixed> $config
      *
-     * @return array{js: list<array{handle: string, url: string}>, css: list<array{handle: string, url: string}>}
+     * @return array{js: list<array{handle: string, url: string, integrity: string|null}>, css: list<array{handle: string, url: string, integrity: string|null}>}
      */
     public function register(string $entryPoint, array $config = []): array
     {
         $config = $this->normalizeAssetConfig($config);
 
-        $assets = $this->getAssets($entryPoint, $config);
+        try {
+            $assets = $this->getAssets($entryPoint, $config);
+        } catch (\LogicException $exception) {
+            if ($this->strict) {
+                throw $exception;
+            }
+
+            error_log('wordpress-encore: ' . $exception->getMessage());
+
+            return [
+                'css' => [],
+                'js' => [],
+            ];
+        }
+
+        if ($config['integrity']) {
+            $this->rememberIntegrity('script', $assets['js']);
+            $this->rememberIntegrity('style', $assets['css']);
+        }
 
         $js_deps = [];
         $css_deps = [];
@@ -95,7 +133,7 @@ class Encore
     /**
      * @param array<string, mixed> $config
      *
-     * @return array{js: list<array{handle: string, url: string}>, css: list<array{handle: string, url: string}>}
+     * @return array{js: list<array{handle: string, url: string, integrity: string|null}>, css: list<array{handle: string, url: string, integrity: string|null}>}
      */
     public function enqueue(string $entryPoint, array $config = []): array
     {
@@ -113,6 +151,26 @@ class Encore
     }
 
     /**
+     * Callback of the script_loader_tag and style_loader_tag filters.
+     */
+    public function addIntegrityToTag(string $tag, string $handle): string
+    {
+        $isStyle = stripos($tag, '<link') !== false;
+        $integrity = $this->integrity[$isStyle ? 'style' : 'script'][$handle] ?? null;
+
+        if ($integrity === null) {
+            return $tag;
+        }
+
+        // The pattern must keep requiring a src attribute: WordPress prints the inline scripts attached
+        // to a handle in the same tag string, and an integrity attribute on those would block them.
+        $pattern = $isStyle ? '/<link\b/i' : '/<script\b(?=[^>]*\ssrc=)/i';
+        $attributes = sprintf(' integrity="%s" crossorigin="anonymous"', htmlspecialchars($integrity, \ENT_QUOTES));
+
+        return preg_replace($pattern, '$0' . $attributes, $tag, 1) ?? $tag;
+    }
+
+    /**
      * Handle of the entry point's own script and style. It does not change between builds.
      */
     public function getHandle(string $entryPoint): string
@@ -123,7 +181,7 @@ class Encore
     /**
      * @param array<string, mixed> $config
      *
-     * @return array{js: list<array{handle: string, url: string}>, css: list<array{handle: string, url: string}>}
+     * @return array{js: list<array{handle: string, url: string, integrity: string|null}>, css: list<array{handle: string, url: string, integrity: string|null}>}
      */
     public function getAssets(string $entryPoint, array $config = []): array
     {
@@ -139,10 +197,11 @@ class Encore
         }
 
         $files = (array) $entrypoints[$entryPoint];
+        $integrity = (array) ($this->getEntrypoint()['integrity'] ?? []);
 
         return [
-            'css' => $config['css'] ? $this->describeFiles($entryPoint, (array) ($files['css'] ?? [])) : [],
-            'js' => $config['js'] ? $this->describeFiles($entryPoint, (array) ($files['js'] ?? [])) : [],
+            'css' => $config['css'] ? $this->describeFiles($entryPoint, (array) ($files['css'] ?? []), $integrity) : [],
+            'js' => $config['js'] ? $this->describeFiles($entryPoint, (array) ($files['js'] ?? []), $integrity) : [],
         ];
     }
 
@@ -158,11 +217,11 @@ class Encore
     /**
      * @param array<string, mixed> $config
      *
-     * @return array{js: bool, css: bool, js_dep: list<string>, css_dep: list<string>, in_footer: bool|array<string, mixed>, media: string}
+     * @return array{js: bool, css: bool, js_dep: list<string>, css_dep: list<string>, in_footer: bool|array<string, mixed>, media: string, integrity: bool}
      */
     public function normalizeAssetConfig(array $config): array
     {
-        /** @var array{js: bool, css: bool, js_dep: list<string>, css_dep: list<string>, in_footer: bool|array<string, mixed>, media: string} $normalized */
+        /** @var array{js: bool, css: bool, js_dep: list<string>, css_dep: list<string>, in_footer: bool|array<string, mixed>, media: string, integrity: bool} $normalized */
         $normalized = wp_parse_args(
             $config,
             [
@@ -172,6 +231,7 @@ class Encore
                 'css_dep' => [],
                 'in_footer' => true,
                 'media' => 'all',
+                'integrity' => true,
             ],
         );
 
@@ -204,10 +264,11 @@ class Encore
 
     /**
      * @param array<array-key, mixed> $paths
+     * @param array<array-key, mixed> $integrity
      *
-     * @return list<array{handle: string, url: string}>
+     * @return list<array{handle: string, url: string, integrity: string|null}>
      */
-    private function describeFiles(string $entryPoint, array $paths): array
+    private function describeFiles(string $entryPoint, array $paths, array $integrity): array
     {
         $paths = array_values(array_filter($paths, '\is_string'));
         $entryFileIndex = \count($paths) - 1;
@@ -219,9 +280,31 @@ class Encore
                 // must keep the same handle across entry points, or WordPress loads it once per entry.
                 'handle' => $index === $entryFileIndex ? $this->getHandle($entryPoint) : $this->handlePrefix . '_' . $path,
                 'url' => $this->getUrl($path),
+                'integrity' => \is_string($integrity[$path] ?? null) ? $integrity[$path] : null,
             ];
         }
 
         return $files;
+    }
+
+    /**
+     * @param 'script'|'style' $type
+     * @param list<array{handle: string, url: string, integrity: string|null}> $files
+     */
+    private function rememberIntegrity(string $type, array $files): void
+    {
+        foreach ($files as $file) {
+            if ($file['integrity'] !== null) {
+                $this->integrity[$type][$file['handle']] = $file['integrity'];
+            }
+        }
+
+        if ($this->integrityFiltersAdded || ($this->integrity['script'] === [] && $this->integrity['style'] === [])) {
+            return;
+        }
+
+        \add_filter('script_loader_tag', [$this, 'addIntegrityToTag'], 10, 2);
+        \add_filter('style_loader_tag', [$this, 'addIntegrityToTag'], 10, 2);
+        $this->integrityFiltersAdded = true;
     }
 }

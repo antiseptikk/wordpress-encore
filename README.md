@@ -78,6 +78,7 @@ The second argument of `register()` and `enqueue()` accepts the following keys:
 | `css_dep` | `[]` | Handles the styles depend on. |
 | `in_footer` | `true` | Passed as is to `wp_register_script()`. |
 | `media` | `'all'` | Passed as is to `wp_register_style()`. |
+| `integrity` | `true` | Add the integrity hashes of the build to the tags, when it has some. |
 
 ### Loading strategy
 
@@ -115,6 +116,31 @@ use this library:
 $encore = new \Antiseptikk\Encore('build', '1.0.0', WP_HOME, __DIR__, 'my_plugin');
 ```
 
+## Subresource integrity
+
+When the build is made with Encore's `enableIntegrityHashes()`, the `integrity` and `crossorigin="anonymous"`
+attributes are added to the script and style tags. Nothing to configure.
+
+Turn it off if a plugin minifies, combines or otherwise rewrites the assets, since the browser would then refuse
+the modified files:
+
+```php
+$encore->enqueue('main', ['integrity' => false]);
+```
+
+## Missing build
+
+When `entrypoints.json` is missing or invalid, or the entry point does not exist:
+
+- with `WP_DEBUG` enabled, an exception is thrown;
+- otherwise the error is written to the PHP error log and nothing is registered, so the page still renders.
+
+The sixth constructor argument forces one behaviour or the other:
+
+```php
+$encore = new \Antiseptikk\Encore('build', '1.0.0', WP_HOME, strict: true);
+```
+
 ## Upgrading from 1.x
 
 - PHP 8.2 or newer is required.
@@ -124,6 +150,7 @@ $encore = new \Antiseptikk\Encore('build', '1.0.0', WP_HOME, __DIR__, 'my_plugin
   `getHandle()` takes the entry point name only.
 - `getEntrypoint()` no longer takes an argument.
 - `getManifest()` was removed; it was not used by the library.
+- A missing build no longer throws unless `WP_DEBUG` is enabled. Pass `strict: true` to keep the 1.x behaviour.
 
 ## Contribution
 
