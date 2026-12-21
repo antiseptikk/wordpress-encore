@@ -4,6 +4,11 @@
 
 Simple and light script to handle and register Webpack Encore assets to WordPress. 
 
+## Requirements
+
+- PHP 8.2 or newer
+- WordPress 6.3 or newer to use a loading strategy (`defer`, `async`)
+
 ## Installation
 
 ### Using Composer

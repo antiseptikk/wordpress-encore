@@ -17,7 +17,7 @@ final class EncoreTest extends TestCase
     {
         $this->encore = new Encore('build', '1.0.0', 'https://example.com', '/theme');
 
-        $GLOBALS['wp_calls'] = [];
+        WpCalls::reset();
         $this->themePath = sys_get_temp_dir() . '/wordpress-encore-' . uniqid();
         mkdir($this->themePath . '/build', 0777, true);
     }
@@ -61,11 +61,11 @@ final class EncoreTest extends TestCase
 
         self::assertSame(
             ['wp_register_script', 'encore_main', 'https://example.com/build/main.def456.js', ['encore_/build/runtime.abc123.js'], '1.0.0', true],
-            $this->wpCalls('wp_register_script')[1],
+            WpCalls::to('wp_register_script')[1],
         );
         self::assertSame(
             ['wp_register_style', 'encore_main', 'https://example.com/build/main.789abc.css', [], '1.0.0', 'all'],
-            $this->wpCalls('wp_register_style')[0],
+            WpCalls::to('wp_register_style')[0],
         );
     }
 
@@ -102,9 +102,9 @@ final class EncoreTest extends TestCase
 
         self::assertSame(
             [['wp_enqueue_script', 'encore_/build/runtime.abc123.js'], ['wp_enqueue_script', 'encore_main']],
-            $this->wpCalls('wp_enqueue_script'),
+            WpCalls::to('wp_enqueue_script'),
         );
-        self::assertSame([['wp_enqueue_style', 'encore_main']], $this->wpCalls('wp_enqueue_style'));
+        self::assertSame([['wp_enqueue_style', 'encore_main']], WpCalls::to('wp_enqueue_style'));
     }
 
     public function testRelativeAssetIsPrefixedWithRootUrl(): void
@@ -150,16 +150,5 @@ final class EncoreTest extends TestCase
                 ],
             ],
         ]));
-    }
-
-    /**
-     * @return list<array<int, mixed>>
-     */
-    private function wpCalls(string $function): array
-    {
-        return array_values(array_filter(
-            $GLOBALS['wp_calls'],
-            static fn (array $call): bool => $call[0] === $function,
-        ));
     }
 }
