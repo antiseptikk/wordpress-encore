@@ -17,6 +17,7 @@ final class EncoreTest extends TestCase
     {
         $this->encore = new Encore('build', '1.0.0', 'https://example.com', '/theme');
 
+        $GLOBALS['wp_calls'] = [];
         $this->themePath = sys_get_temp_dir() . '/wordpress-encore-' . uniqid();
         mkdir($this->themePath . '/build', 0777, true);
     }
@@ -39,7 +40,7 @@ final class EncoreTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Entry point "front" not found in entrypoints.json. Available entry points: main, admin.');
 
-        $encore->getAssets('app', 'front', []);
+        $encore->getAssets('front');
     }
 
     public function testMissingEntrypointsFileErrorShowsPathWithoutDoubleSlash(): void
@@ -49,17 +50,61 @@ final class EncoreTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage(sprintf('Entrypoint %s/build/entrypoints.json does not exist.', $this->themePath));
 
-        $encore->getEntrypoint('app');
+        $encore->getEntrypoint();
     }
 
-    public function testMissingManifestFileErrorShowsPathWithoutDoubleSlash(): void
+    public function testEntryFilesGetAHandleThatDoesNotDependOnTheirHashedName(): void
     {
-        $encore = new Encore('build', '1.0.0', 'https://example.com', $this->themePath);
+        $this->writeEntrypoints();
 
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage(sprintf('Manifest %s/build/manifest.json does not exist.', $this->themePath));
+        $this->themeEncore()->register('main');
 
-        $encore->getManifest('app');
+        self::assertSame(
+            ['wp_register_script', 'encore_main', 'https://example.com/build/main.def456.js', ['encore_/build/runtime.abc123.js'], '1.0.0', true],
+            $this->wpCalls('wp_register_script')[1],
+        );
+        self::assertSame(
+            ['wp_register_style', 'encore_main', 'https://example.com/build/main.789abc.css', [], '1.0.0', 'all'],
+            $this->wpCalls('wp_register_style')[0],
+        );
+    }
+
+    public function testChunkSharedByTwoEntryPointsKeepsTheSameHandle(): void
+    {
+        $this->writeEntrypoints();
+        $encore = $this->themeEncore();
+
+        $main = $encore->register('main');
+        $admin = $encore->register('admin');
+
+        self::assertSame('encore_/build/runtime.abc123.js', $main['js'][0]['handle']);
+        self::assertSame($main['js'][0]['handle'], $admin['js'][0]['handle']);
+        self::assertSame('encore_admin', $admin['js'][1]['handle']);
+    }
+
+    public function testGetHandleReturnsTheEntryFileHandle(): void
+    {
+        self::assertSame('encore_main', $this->encore->getHandle('main'));
+    }
+
+    public function testHandlePrefixIsConfigurable(): void
+    {
+        $encore = new Encore('build', '1.0.0', 'https://example.com', '/theme', 'my_plugin');
+
+        self::assertSame('my_plugin_main', $encore->getHandle('main'));
+    }
+
+    public function testEnqueueWithoutConfigEnqueuesScriptsAndStyles(): void
+    {
+        $this->writeEntrypoints();
+
+        $this->themeEncore()->enqueue('main');
+
+        self::assertSame(
+            [['wp_enqueue_script', 'encore_/build/runtime.abc123.js'], ['wp_enqueue_script', 'encore_main']],
+            $this->wpCalls('wp_enqueue_script'),
+        );
+        self::assertSame([['wp_enqueue_style', 'encore_main']], $this->wpCalls('wp_enqueue_style'));
     }
 
     public function testRelativeAssetIsPrefixedWithRootUrl(): void
@@ -85,5 +130,36 @@ final class EncoreTest extends TestCase
     public function testRelativeAssetNamedAfterLocalhostIsPrefixedWithRootUrl(): void
     {
         self::assertSame('https://example.com/build/localhost.js', $this->encore->getUrl('/build/localhost.js'));
+    }
+
+    private function themeEncore(): Encore
+    {
+        return new Encore('build', '1.0.0', 'https://example.com', $this->themePath);
+    }
+
+    private function writeEntrypoints(): void
+    {
+        file_put_contents($this->themePath . '/build/entrypoints.json', json_encode([
+            'entrypoints' => [
+                'main' => [
+                    'js' => ['/build/runtime.abc123.js', '/build/main.def456.js'],
+                    'css' => ['/build/main.789abc.css'],
+                ],
+                'admin' => [
+                    'js' => ['/build/runtime.abc123.js', '/build/admin.123def.js'],
+                ],
+            ],
+        ]));
+    }
+
+    /**
+     * @return list<array<int, mixed>>
+     */
+    private function wpCalls(string $function): array
+    {
+        return array_values(array_filter(
+            $GLOBALS['wp_calls'],
+            static fn (array $call): bool => $call[0] === $function,
+        ));
     }
 }
