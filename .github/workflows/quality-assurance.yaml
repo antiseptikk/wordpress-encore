@@ -6,30 +6,32 @@ on:
     pull_request:
         types: [opened, synchronize, reopened, ready_for_review]
 
-env:
-    APP_ENV: test
-    PHP_EXTENSIONS: mbstring, bcmath, sqlite3, gd, intl
-
 jobs:
-    coding-standards:
-        name: "Coding Standards"
-        runs-on: ${{ matrix.operating-system }}
+    quality-assurance:
+        name: "PHP ${{ matrix.php-versions }}"
+        runs-on: ubuntu-latest
         strategy:
+            fail-fast: false
             matrix:
-                operating-system: [ 'ubuntu-latest' ]
-                php-versions: [ '7.4', '8.0', '8.1', '8.2' ]
+                php-versions: [ '8.2', '8.3', '8.4', '8.5' ]
         steps:
+            -   name: "Checkout"
+                uses: actions/checkout@v4
+
             -   name: "Install PHP"
                 uses: shivammathur/setup-php@v2
                 with:
                     php-version: ${{ matrix.php-versions }}
-                    extensions: ${{ env.PHP_EXTENSIONS }}
-
-            -   name: "Checkout"
-                uses: actions/checkout@v2
+                    coverage: none
 
             -   name: "Composer Install"
-                run: composer install --no-interaction --no-progress --no-suggest
+                run: composer install --no-interaction --no-progress
 
             -   name: "Easy coding standard"
-                run: ./vendor/bin/ecs check ./src
+                run: vendor/bin/ecs check ./src
+
+            -   name: "PHPStan"
+                run: vendor/bin/phpstan analyse --no-progress
+
+            -   name: "PHPUnit"
+                run: vendor/bin/phpunit
