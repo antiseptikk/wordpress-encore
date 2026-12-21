@@ -16,7 +16,7 @@ class Encore
     /**
      * Entrypoint cache to prevent multiple reading from filesystem.
      *
-     * @var array<string, mixed>|null
+     * @var array<array-key, mixed>|null
      */
     private ?array $entryPointCache = null;
 
@@ -179,7 +179,7 @@ class Encore
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     public function getEntrypoint(): array
     {
