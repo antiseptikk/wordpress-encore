@@ -1,0 +1,19 @@
+{
+    "entrypoints": {
+        "app": {
+            "js": [
+                "/wp-content/encore-fixture/build/runtime.def456.js",
+                "/wp-content/encore-fixture/build/app.abc123.js"
+            ],
+            "css": [
+                "/wp-content/encore-fixture/build/app.789abc.css"
+            ]
+        },
+        "admin": {
+            "js": [
+                "/wp-content/encore-fixture/build/runtime.def456.js",
+                "/wp-content/encore-fixture/build/admin.111aaa.js"
+            ]
+        }
+    }
+}

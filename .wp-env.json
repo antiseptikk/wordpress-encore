@@ -1,0 +1,21 @@
+{
+    "core": null,
+    "phpVersion": "8.2",
+    "mappings": {
+        "wp-content/mu-plugins": "./tests/Integration/fixture/mu-plugins",
+        "wp-content/encore-fixture": "./tests/Integration/fixture/theme",
+        "wp-content/encore-src": "./src"
+    },
+    "env": {
+        "development": {
+            "config": {
+                "WP_DEBUG": true
+            }
+        },
+        "tests": {
+            "config": {
+                "WP_DEBUG": false
+            }
+        }
+    }
+}

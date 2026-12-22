@@ -1,0 +1,10 @@
+{
+    "private": true,
+    "scripts": {
+        "env:start": "wp-env start",
+        "env:stop": "wp-env stop"
+    },
+    "devDependencies": {
+        "@wordpress/env": "^12.4.1"
+    }
+}

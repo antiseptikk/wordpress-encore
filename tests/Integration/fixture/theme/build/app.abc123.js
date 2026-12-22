@@ -1,0 +1,1 @@
+window.encoreApp = true;

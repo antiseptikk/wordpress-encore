@@ -156,6 +156,24 @@ $encore = new \Antiseptikk\Encore('build', '1.0.0', WP_HOME, strict: true);
 
 Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
 
+### Running the tests
+
+```bash
+composer lint
+vendor/bin/phpstan analyse
+composer test
+```
+
+The integration tests render pages in a real WordPress started with [wp-env](https://www.npmjs.com/package/@wordpress/env),
+which needs Docker and Node:
+
+```bash
+npm install
+npm run env:start
+composer test:integration
+npm run env:stop
+```
+
 ## License
 
 [MIT](https://choosealicense.com/licenses/mit/)
