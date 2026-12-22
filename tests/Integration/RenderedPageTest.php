@@ -13,6 +13,8 @@ final class RenderedPageTest extends TestCase
 {
     private const BUILD = '/wp-content/encore-fixture/build/';
 
+    private const DEV_SERVER = 'http://localhost:8080/wp-content/encore-fixture/build/';
+
     public function testEntryPointScriptAndStyleArePrintedUnderTheStableHandle(): void
     {
         $page = $this->page('app');
@@ -80,6 +82,27 @@ final class RenderedPageTest extends TestCase
     public function testIntegrityCanBeDisabled(): void
     {
         self::assertSame('', $this->attribute($this->page('integrity-off'), 'encore_app-js', 'integrity'));
+    }
+
+    public function testDevServerBuildIsLoadedFromTheDevServer(): void
+    {
+        $page = $this->page('dev-server');
+
+        self::assertSame(self::DEV_SERVER . 'app.js?ver=2.0.0', $this->attribute($page, 'encore_app-js', 'src'));
+        self::assertSame(self::DEV_SERVER . 'app.css?ver=2.0.0', $this->attribute($page, 'encore_app-css', 'href'));
+    }
+
+    public function testDevServerChunkSharedByTwoEntryPointsIsPrintedOnce(): void
+    {
+        $body = $this->page('dev-server')['body'];
+
+        self::assertSame(1, substr_count($body, self::DEV_SERVER . 'runtime.js?ver='));
+        self::assertLessThan(strpos($body, self::DEV_SERVER . 'app.js'), strpos($body, self::DEV_SERVER . 'runtime.js'));
+    }
+
+    public function testDataLocalizedOnTheEntryPointHandleIsPrintedWithADevServerBuild(): void
+    {
+        self::assertStringContainsString('var encoreData', $this->page('dev-server')['body']);
     }
 
     public function testMissingBuildDoesNotBreakThePageWhenWpDebugIsOff(): void

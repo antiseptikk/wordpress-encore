@@ -145,6 +145,32 @@ final class EncoreTest extends TestCase
         self::assertSame('https://example.com/build/localhost.js', $this->encore->getUrl('/build/localhost.js'));
     }
 
+    public function testDevServerBuildIsRegisteredWithTheDevServerUrls(): void
+    {
+        file_put_contents($this->themePath . '/build/entrypoints.json', json_encode([
+            'entrypoints' => [
+                'main' => [
+                    'js' => ['http://localhost:8080/build/runtime.js', 'http://localhost:8080/build/main.js'],
+                    'css' => ['http://localhost:8080/build/main.css'],
+                ],
+            ],
+        ]));
+
+        $this->themeEncore()->register('main');
+
+        self::assertSame(
+            [
+                ['wp_register_script', 'encore_http://localhost:8080/build/runtime.js', 'http://localhost:8080/build/runtime.js', [], '1.0.0', true],
+                ['wp_register_script', 'encore_main', 'http://localhost:8080/build/main.js', ['encore_http://localhost:8080/build/runtime.js'], '1.0.0', true],
+            ],
+            WpCalls::to('wp_register_script'),
+        );
+        self::assertSame(
+            [['wp_register_style', 'encore_main', 'http://localhost:8080/build/main.css', [], '1.0.0', 'all']],
+            WpCalls::to('wp_register_style'),
+        );
+    }
+
     public function testMissingBuildThrowsInStrictMode(): void
     {
         $encore = new Encore('build', '1.0.0', 'https://example.com', $this->themePath, strict: true);
