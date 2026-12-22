@@ -128,6 +128,21 @@ the modified files:
 $encore->enqueue('main', ['integrity' => false]);
 ```
 
+## Dev server
+
+`encore dev-server` works without any configuration. Encore still writes `entrypoints.json` to the output directory,
+with URLs that point to the dev server (`http://localhost:8080/...`), and these are registered as they are. Hot reloading
+is handled by the scripts Encore serves.
+
+Things to know:
+
+- Stopping the dev server leaves that `entrypoints.json` on disk, so the pages keep asking for files nobody serves.
+  Run `encore dev` or `encore production` to write it again.
+- If the site is served over HTTPS, the browser may block assets loaded from an HTTP dev server. Start it with
+  `encore dev-server --server-type https`.
+- If the site is not opened on the machine that runs the dev server (Docker, a virtual machine, another device),
+  `localhost` is the wrong host for the browser. Give the dev server a reachable one with `--host` and `--public`.
+
 ## Missing build
 
 When `entrypoints.json` is missing or invalid, or the entry point does not exist:

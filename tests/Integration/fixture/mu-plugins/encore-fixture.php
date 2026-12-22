@@ -41,6 +41,13 @@ add_action('wp_enqueue_scripts', static function (): void {
             $encore('build-integrity')->enqueue('app', ['integrity' => false]);
 
             break;
+        case 'dev-server':
+            $build = $encore('build-dev-server');
+            $build->enqueue('app');
+            $build->enqueue('admin');
+            wp_localize_script($build->getHandle('app'), 'encoreData', ['localized' => true]);
+
+            break;
         case 'missing-build':
             $encore('missing')->enqueue('app');
 
