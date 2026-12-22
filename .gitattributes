@@ -5,3 +5,6 @@
 /ecs.php export-ignore
 /phpstan.neon export-ignore
 /phpunit.xml.dist export-ignore
+/.wp-env.json export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore

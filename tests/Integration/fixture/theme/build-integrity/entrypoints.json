@@ -1,0 +1,25 @@
+{
+    "entrypoints": {
+        "app": {
+            "js": [
+                "/wp-content/encore-fixture/build-integrity/runtime.def456.js",
+                "/wp-content/encore-fixture/build-integrity/app.abc123.js"
+            ],
+            "css": [
+                "/wp-content/encore-fixture/build-integrity/app.789abc.css"
+            ]
+        },
+        "admin": {
+            "js": [
+                "/wp-content/encore-fixture/build-integrity/runtime.def456.js",
+                "/wp-content/encore-fixture/build-integrity/admin.111aaa.js"
+            ]
+        }
+    },
+    "integrity": {
+        "/wp-content/encore-fixture/build-integrity/runtime.def456.js": "sha384-ebs7cDrz48v9jZEZtnqAL5xEsOnyUFxFw7+qZ9DIJ4Gn/ESG/XWo+/6BSdDHbtqW",
+        "/wp-content/encore-fixture/build-integrity/app.abc123.js": "sha384-uoVwSX6zQFpAz4bgCGxG6qJ0a81C0Gr8ovRQN2u6xp3xvpuzDvNXbNzSxyv63NE6",
+        "/wp-content/encore-fixture/build-integrity/admin.111aaa.js": "sha384-PZ089HyUZctbK4UG7DRf28tXVWcVrz6sEmCzZYysiKZruLV6N+PjZENAPojVnGaH",
+        "/wp-content/encore-fixture/build-integrity/app.789abc.css": "sha384-FS1XStFIEMW3C58zWOc3r2v8FbGN9V3mSY6IdDs1I05COs4sZ4ONuTWNZKpBnmne"
+    }
+}

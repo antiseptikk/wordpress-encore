@@ -30,7 +30,8 @@
     },
     "scripts": {
         "lint": "vendor/bin/ecs check",
-        "test": "vendor/bin/phpunit"
+        "test": "vendor/bin/phpunit",
+        "test:integration": "vendor/bin/phpunit --testsuite integration"
     },
     "config": {
         "allow-plugins": {

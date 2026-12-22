@@ -1,0 +1,1 @@
+window.encoreAdmin = true;

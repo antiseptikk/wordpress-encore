@@ -35,3 +35,34 @@ jobs:
 
             -   name: "PHPUnit"
                 run: vendor/bin/phpunit
+
+    integration:
+        name: "Integration (WordPress)"
+        runs-on: ubuntu-latest
+        steps:
+            -   name: "Checkout"
+                uses: actions/checkout@v4
+
+            -   name: "Install PHP"
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.2'
+                    coverage: none
+
+            -   name: "Install Node"
+                uses: actions/setup-node@v4
+                with:
+                    node-version: '22'
+                    cache: npm
+
+            -   name: "Composer Install"
+                run: composer install --no-interaction --no-progress
+
+            -   name: "npm Install"
+                run: npm ci
+
+            -   name: "Start WordPress"
+                run: npx wp-env start
+
+            -   name: "PHPUnit (integration)"
+                run: vendor/bin/phpunit --testsuite integration
